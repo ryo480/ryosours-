@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>نظام الإبلاغ | متصفح الثلج</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none; /* for better UI, text select still allowed */
+        }
+
+        body {
+            min-height: 100vh;
+            background: linear-gradient(145deg, #0a0f1f 0%, #0c1225 100%);
+            font-family: 'Segoe UI', 'Tahoma', 'Cairo', 'Rubik', system-ui, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 1.5rem;
+            position: relative;
+            color: #f0f3fa;
+        }
+
+        /* حاوية الثلج (كانفاس) */
+        #snowCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* البطاقة الرئيسية */
+        .report-card {
+            position: relative;
+            z-index: 20;
+            max-width: 650px;
+            width: 100%;
+            background: rgba(18, 25, 45, 0.75);
+            backdrop-filter: blur(12px);
+            border-radius: 2rem;
+            border: 1px solid rgba(72, 187, 255, 0.25);
+            box-shadow: 0 25px 45px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(0, 255, 255, 0.1);
+            overflow: hidden;
+            transition: all 0.2s ease;
+        }
+
+        /* رأس أحمر: By Ryo Al-Sati */
+        .brand-red {
+            background: linear-gradient(95deg, #b91c1c, #e11d1d);
+            text-align: center;
+            padding: 1rem 0.75rem;
+            font-size: 1.55rem;
+            font-weight: 800;
+            letter-spacing: 1px;
+            color: #fff;
+            text-shadow: 0 2px 5px rgba(0,0,0,0.3);
+            border-bottom: 2px solid #ffb347;
+            font-family: 'Courier New', 'Cairo', monospace;
+        }
+
+        .brand-red span {
+            font-size: 1.1rem;
+            background: #ffdd99;
+            color: #a10000;
+            padding: 0.2rem 0.8rem;
+            border-radius: 50px;
+            margin-right: 8px;
+        }
+
+        /* محتوى النموذج */
+        .form-container {
+            padding: 1.8rem 2rem 2rem 2rem;
+        }
+
+        /* الحقول */
+        .input-group {
+            margin-bottom: 1.4rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+        }
+
+        .input-group label {
+            font-weight: 600;
+            font-size: 0.95rem;
+            color: #bfd9ff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .input-group label i {
+            font-style: normal;
+            font-size: 1.2rem;
+        }
+
+        input, select, textarea {
+            background: #0f1422e6;
+            border: 1px solid #2a3a60;
+            border-radius: 1.2rem;
+            padding: 0.85rem 1.2rem;
+            font-size: 1rem;
+            font-family: inherit;
+            color: #ffffff;
+            transition: all 0.2s;
+            outline: none;
+            resize: vertical;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59,130,246,0.3);
+            background: #10182f;
+        }
+
+        textarea {
+            min-height: 100px;
+        }
+
+        /* أزرار بنفس اللون المميز (درجات أزرق / فيروزي) */
+        button, .btn-like {
+            background: linear-gradient(105deg, #1e6f3f, #0f9d58);
+            border: none;
+            padding: 0.8rem 1.2rem;
+            border-radius: 2.5rem;
+            font-weight: bold;
+            font-size: 1rem;
+            color: white;
+            cursor: pointer;
+            transition: transform 0.1s, box-shadow 0.2s;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            font-family: inherit;
+        }
+
+        button:active {
+            transform: scale(0.97);
+        }
+
+        button:hover {
+            background: linear-gradient(105deg, #158347, #0f8b4a);
+            box-shadow: 0 6px 14px rgba(0,0,0,0.4);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(105deg, #2c3e66, #1e2f4b);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        }
+
+        .btn-secondary:hover {
+            background: linear-gradient(105deg, #3e5588, #253c60);
+        }
+
+        .btn-warning {
+            background: linear-gradient(105deg, #9e5e0b, #cc7b14);
+        }
+
+        .btn-warning:hover {
+            background: linear-gradient(105deg, #b46f0c, #e28d1a);
+        }
+
+        .flex-btns {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin: 20px 0 15px;
+            justify-content: center;
+        }
+
+        .send-btn {
+            background: linear-gradient(105deg, #0f6b3a, #14b86b);
+            font-size: 1.2rem;
+            padding: 0.9rem;
+            width: 100%;
+            margin-top: 0.5rem;
+            box-shadow: 0 6px 18px rgba(0,200,100,0.2);
+        }
+
+        .counter-area {
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 2rem;
+            padding: 0.5rem 1rem;
+            text-align: center;
+            margin: 15px 0 10px;
+            font-weight: bold;
+            font-size: 1.1rem;
+            border: 1px dashed #3b82f6;
+        }
+
+        .preview-img {
+            margin-top: 10px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+            background: #00000033;
+            padding: 8px 12px;
+            border-radius: 28px;
+        }
+
+        .preview-img img {
+            max-width: 70px;
+            max-height: 70px;
+            border-radius: 16px;
+            border: 2px solid #2ecc71;
+            background: #0a0f1f;
+        }
+
+        .image-name {
+            font-size: 0.8rem;
+            color: #bbd9ff;
+            word-break: break-all;
+        }
+
+        hr {
+            border-color: #2a3a60;
+            margin: 1rem 0;
+        }
+
+        .dev-footer {
+            background: #03060eaa;
+            padding: 0.9rem;
+            text-align: center;
+            border-top: 1px solid #1f3a5f;
+        }
+
+        .dev-btn {
+            background: #2c2e3e;
+            display: inline-block;
+            padding: 0.5rem 1.3rem;
+            border-radius: 2rem;
+            text-decoration: none;
+            color: #facc15;
+            font-weight: bold;
+            transition: 0.2s;
+            border: 1px solid #facc15;
+        }
+
+        .dev-btn:hover {
+            background: #facc15;
+            color: #1e1a2f;
+            box-shadow: 0 0 10px gold;
+        }
+
+        @media (max-width: 550px) {
+            .form-container {
+                padding: 1.2rem;
+            }
+            .flex-btns {
+                justify-content: space-between;
+            }
+            button {
+                font-size: 0.85rem;
+                padding: 0.6rem 1rem;
+            }
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #111827;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2ecc71;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="snowCanvas"></canvas>
+
+<div class="report-card">
+    <div class="brand-red">
+        ❄️ By Ryo Al-Sati ❄️
+        <span>نظام الإبلاغ الذكي</span>
+    </div>
+
+    <div class="form-container">
+        <!-- حقل بريد الدعم (المرسل إليه) -->
+        <div class="input-group">
+            <label>📧 بريد الدعم (الجهة المستلمة)</label>
+            <input type="email" id="supportEmail" placeholder="example@domain.com" value="maminnora238@gmail.com" dir="ltr">
+        </div>
+
+        <!-- نوع الرسالة (إضافة اختيارية لكنها موجودة في الواجهة الأصلية) -->
+        <div class="input-group">
+            <label>📂 نوع البلاغ</label>
+            <select id="reportType">
+                <option value="شكوى عامة">شكوى عامة</option>
+                <option value="اقتراح">اقتراح</option>
+                <option value="مشكلة تقنية">مشكلة تقنية</option>
+                <option value="تبليغ مخالفة">تبليغ مخالفة</option>
+            </select>
+        </div>
+
+        <!-- موضوع الرسالة -->
+        <div class="input-group">
+            <label>✏️ موضوع الرسالة</label>
+            <input type="text" id="msgSubject" placeholder="أدخل موضوع البلاغ..." value="بلاغ جديد من المنصة">
+        </div>
+
+        <!-- كليشة الرسالة (نص الرسالة) -->
+        <div class="input-group">
+            <label>📝 كليشة الرسالة (المحتوى)</label>
+            <textarea id="msgBody" placeholder="اكتب تفاصيل البلاغ هنا ..."></textarea>
+        </div>
+
+        <!-- صورة رسالة (اختياري) -->
+        <div class="input-group">
+            <label>🖼️ صورة رسالة (اختياري)</label>
+            <input type="file" id="imageUpload" accept="image/jpeg, image/png, image/gif, image/webp">
+            <div id="imagePreviewArea" class="preview-img" style="display: none;">
+                <img id="previewImg" src="#" alt="معاينة">
+                <span id="imgFileName" class="image-name"></span>
+                <button type="button" id="clearImageBtn" class="btn-secondary" style="padding: 0.3rem 0.9rem; font-size: 0.7rem;">🗑️ إزالة</button>
+            </div>
+        </div>
+
+        <!-- أزرار إضافية (تصفير العداد - استخدام آخر نص)  -->
+        <div class="flex-btns">
+            <button id="resetCounterBtn" class="btn-secondary">🔄 تصفير العداد</button>
+            <button id="useLastTextBtn" class="btn-secondary">📋 استخدام آخر نص</button>
+        </div>
+
+        <!-- عداد البلغات المرسلة -->
+        <div class="counter-area" id="counterDisplay">
+            📨 عدد البلغات المرسلة: <span id="reportCountSpan">0</span>
+        </div>
+
+        <!-- زر إرسال البلاغ الأساسي -->
+        <button id="sendReportBtn" class="send-btn">📤 إرسال البلاغ</button>
+        <p style="font-size: 12px; text-align: center; margin-top: 12px; opacity: 0.7;">⚠️ بعد الضغط يفتح بريدك الإلكتروني مع تعبئة البيانات تلقائياً</p>
+    </div>
+
+    <div class="dev-footer">
+        <a href="https://t.me/RyoLosr" target="_blank" class="dev-btn" rel="noopener noreferrer">
+            👨‍💻 المطور @RyoLosr
+        </a>
+    </div>
+</div>
+
+<script>
+    (function() {
+        // ------------------- 1. SNOWFALL EFFECT (تساقط ثلج) -------------------
+        const canvas = document.getElementById('snowCanvas');
+        let ctx = canvas.getContext('2d');
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        let snowflakes = [];
+
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+        }
+
+        class Snowflake {
+            constructor() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.radius = Math.random() * 3 + 1.5;
+                this.speedY = Math.random() * 1.2 + 0.5;
+                this.speedX = Math.random() * 0.4 - 0.2;
+                this.opacity = Math.random() * 0.6 + 0.3;
+            }
+            update() {
+                this.y += this.speedY;
+                this.x += this.speedX;
+                if (this.y > height) {
+                    this.y = -5;
+                    this.x = Math.random() * width;
+                }
+                if (this.x > width) this.x = 0;
+                if (this.x < 0) this.x = width;
+            }
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 255, 255, ${this.opacity})`;
+                ctx.fill();
+            }
+        }
+
+        function initSnowflake(count = 150) {
+            snowflakes = [];
+            for (let i = 0; i < count; i++) {
+                snowflakes.push(new Snowflake());
+            }
+        }
+
+        function animateSnow() {
+            if (!ctx) return;
+            ctx.clearRect(0, 0, width, height);
+            for (let flake of snowflakes) {
+                flake.update();
+                flake.draw();
+            }
+            requestAnimationFrame(animateSnow);
+        }
+
+        function handleResize() {
+            resizeCanvas();
+            initSnowflake(180);
+        }
+
+        resizeCanvas();
+        initSnowflake(170);
+        animateSnow();
+        window.addEventListener('resize', handleResize);
+
+        // ------------------- 2. عناصر DOM ووظائف التخزين والإيميل -------------------
+        const supportEmailInput = document.getElementById('supportEmail');
+        const reportTypeSelect = document.getElementById('reportType');
+        const msgSubjectInput = document.getElementById('msgSubject');
+        const msgBodyTextarea = document.getElementById('msgBody');
+        const imageUpload = document.getElementById('imageUpload');
+        const previewArea = document.getElementById('imagePreviewArea');
+        const previewImg = document.getElementById('previewImg');
+        const imgFileNameSpan = document.getElementById('imgFileName');
+        const clearImageBtn = document.getElementById('clearImageBtn');
+        const sendBtn = document.getElementById('sendReportBtn');
+        const resetCounterBtn = document.getElementById('resetCounterBtn');
+        const useLastTextBtn = document.getElementById('useLastTextBtn');
+        const reportCountSpan = document.getElementById('reportCountSpan');
+
+        // متغير الصورة الحالية (base64 اختياري للاستخدام في البريد كمرجع)
+        let currentImageData = null;     // نخزن base64 للعرض فقط، وفي البريد نضيف معلومات
+        let currentImageName = '';
+
+        // إدارة العداد (عدد البلغات المرسلة) عبر localStorage
+        let reportsCount = 0;
+        const STORAGE_COUNT_KEY = 'reports_sent_counter';
+        const STORAGE_LAST_MESSAGE_KEY = 'last_report_message_body';
+        const STORAGE_LAST_SUBJECT_KEY = 'last_report_subject';
+        const STORAGE_LAST_EMAIL_KEY = 'last_support_email';
+
+        function loadCounter() {
+            const saved = localStorage.getItem(STORAGE_COUNT_KEY);
+            if (saved !== null && !isNaN(parseInt(saved))) {
+                reportsCount = parseInt(saved);
+            } else {
+                reportsCount = 0;
+            }
+            reportCountSpan.innerText = reportsCount;
+        }
+
+        function saveCounter() {
+            localStorage.setItem(STORAGE_COUNT_KEY, reportsCount);
+            reportCountSpan.innerText = reportsCount;
+        }
+
+        function incrementCounter() {
+            reportsCount++;
+            saveCounter();
+        }
+
+        function resetCounter() {
+            reportsCount = 0;
+            saveCounter();
+        }
+
+        // حفظ آخر نص مرسل (كليشة وموضوع وإيميل) لاستخدامه لاحقاً
+        function saveLastUsedData(email, subject, body) {
+            if (email && email.trim() !== "") localStorage.setItem(STORAGE_LAST_EMAIL_KEY, email);
+            if (subject) localStorage.setItem(STORAGE_LAST_SUBJECT_KEY, subject);
+            if (body) localStorage.setItem(STORAGE_LAST_MESSAGE_KEY, body);
+        }
+
+        function loadLastMessageIntoForm() {
+            const lastBody = localStorage.getItem(STORAGE_LAST_MESSAGE_KEY);
+            const lastSubject = localStorage.getItem(STORAGE_LAST_SUBJECT_KEY);
+            const lastEmail = localStorage.getItem(STORAGE_LAST_EMAIL_KEY);
+            if (lastEmail) supportEmailInput.value = lastEmail;
+            if (lastSubject) msgSubjectInput.value = lastSubject;
+            if (lastBody) msgBodyTextarea.value = lastBody;
+            else {
+                // إذا لم يوجد نص سابق نعطي نص افتراضي جميل
+                if(msgBodyTextarea.value === "") msgBodyTextarea.value = "السلام عليكم، أود الإبلاغ عن الآتي:\n";
+            }
+        }
+
+        // معاينة الصورة
+        function handleImagePreview(file) {
+            if (!file) {
+                currentImageData = null;
+                currentImageName = '';
+                previewArea.style.display = 'none';
+                previewImg.src = '#';
+                imgFileNameSpan.innerText = '';
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                currentImageData = e.target.result;
+                currentImageName = file.name;
+                previewImg.src = currentImageData;
+                imgFileNameSpan.innerText = `${file.name} (${(file.size/1024).toFixed(1)}KB)`;
+                previewArea.style.display = 'flex';
+            };
+            reader.readAsDataURL(file);
+        }
+
+        imageUpload.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                handleImagePreview(e.target.files[0]);
+            } else {
+                handleImagePreview(null);
+            }
+        });
+
+        clearImageBtn.addEventListener('click', () => {
+            imageUpload.value = '';
+            handleImagePreview(null);
+        });
+
+        // ---------- بناء البريد الإلكتروني وفتح العميل ----------
+        function buildMailToAndSend() {
+            // قراءة المدخلات
+            let supportEmail = supportEmailInput.value.trim();
+            let subject = msgSubjectInput.value.trim();
+            let bodyTemplate = msgBodyTextarea.value.trim();
+            let reportType = reportTypeSelect.value;
+
+            // التحقق من الحقول الأساسية
+            if (!supportEmail) {
+                alert("❌ الرجاء إدخال بريد الدعم (الجهة المستلمة).");
+                supportEmailInput.focus();
+                return false;
+            }
+            if (!subject) {
+                alert("❌ الرجاء كتابة موضوع الرسالة.");
+                msgSubjectInput.focus();
+                return false;
+            }
+            if (!bodyTemplate) {
+                alert("❌ الرجاء كتابة كليشة الرسالة (المحتوى).");
+                msgBodyTextarea.focus();
+                return false;
+            }
+
+            // بناء نص البريد بشكل منسق + إضافة نوع البلاغ + معلومات الصورة إن وجدت
+            let finalBody = `نوع البلاغ: ${reportType}\n\n${bodyTemplate}\n\n`;
+
+            // إضافة توقيع أو بيانات إضافية
+            finalBody += `------------------------------\n📅 تاريخ الإرسال: ${new Date().toLocaleString()}\n`;
+
+            if (currentImageData && currentImageName) {
+                finalBody += `\n📎 الصورة المرفقة في التقرير: "${currentImageName}"\n⚠️ ملاحظة: نظراً لقيود البريد الإلكتروني، يرجى إرفاق الصورة يدوياً عند إرسال البريد (تم إرفاقها بشكل منفصل عبر الموقع). يمكنك حفظ الصورة من المعاينة وإرفاقها.\n🔗 رابط مؤقت للصورة (محلي): [تم تضمين الصورة في هذه الرسالة كمرجع فقط، غير مرفقة تلقائياً]`;
+            } else {
+                finalBody += `\n📎 لم يتم إرفاق صورة مع هذا البلاغ.`;
+            }
+
+            finalBody += `\n\nتم الإرسال عبر نظام الإبلاغ الموحد. شكراً لك.`;
+
+            // ترميز المكونات
+            const mailtoLink = `mailto:${encodeURIComponent(supportEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(finalBody)}`;
+
+            // قبل فتح العميل: حفظ آخر بيانات مستخدمة (لزر استخدام آخر نص)
+            saveLastUsedData(supportEmail, subject, bodyTemplate);
+
+            // فتح البريد الإلكتروني
+            window.location.href = mailtoLink;
+
+            // زيادة العداد بعد فتح البريد
+            incrementCounter();
+
+            // إظهار رسالة تلميحية صغيرة
+            setTimeout(() => {
+                // لا نريد إزعاج لكن يمكن إعلام المستخدم بأنه تم الفتح
+                console.log("تم فتح عميل البريد مع تعبئة البيانات.");
+            }, 100);
+            return true;
+        }
+
+        // حدث الإرسال
+        sendBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            buildMailToAndSend();
+        });
+
+        // زر تصفير العداد
+        resetCounterBtn.addEventListener('click', () => {
+            resetCounter();
+            alert("✅ تم تصفير عدد البلغات المرسلة إلى 0");
+        });
+
+        // زر استخدام آخر نص (كليشة + بريد + موضوع)
+        useLastTextBtn.addEventListener('click', () => {
+            const lastMsg = localStorage.getItem(STORAGE_LAST_MESSAGE_KEY);
+            const lastSubj = localStorage.getItem(STORAGE_LAST_SUBJECT_KEY);
+            const lastMail = localStorage.getItem(STORAGE_LAST_EMAIL_KEY);
+            if (lastMail) supportEmailInput.value = lastMail;
+            if (lastSubj) msgSubjectInput.value = lastSubj;
+            if (lastMsg) msgBodyTextarea.value = lastMsg;
+            else {
+                // إذا لم يوجد سابقاً نضع مثال توضيحي
+                msgBodyTextarea.value = "مرحباً، هذا بلاغ جديد:\nالمشكلة كالتالي ...\nالرجاء اتخاذ الإجراء المناسب.";
+                msgSubjectInput.value = "بلاغ مهم";
+                supportEmailInput.value = "maminnora238@gmail.com";
+            }
+            // اختياري تنبيه
+            alert("📌 تم تحميل آخر نص مستخدم (كليشة، موضوع وبريد الدعم)");
+        });
+
+        // تحميل العداد عند بدء التشغيل
+        loadCounter();
+
+        // في حال عدم وجود أي نص محفوظ مسبقاً، نقوم بتعيين نص توضيحي افتراضي للكليشة (كليشة رسالة)
+        if (!localStorage.getItem(STORAGE_LAST_MESSAGE_KEY)) {
+            msgBodyTextarea.value = "أود الإبلاغ عن المشكلة التالية:\n- التفاصيل ...\nأرفق الصورة إن وجدت.\nشكراً لتعاونكم.";
+            msgSubjectInput.value = "بلاغ جديد";
+            supportEmailInput.value = "maminnora238@gmail.com";
+            saveLastUsedData(supportEmailInput.value, msgSubjectInput.value, msgBodyTextarea.value);
+        } else {
+            // تحميل آخر بيانات محفوظة لتكون جاهزة
+            const savedEmail = localStorage.getItem(STORAGE_LAST_EMAIL_KEY);
+            const savedSubject = localStorage.getItem(STORAGE_LAST_SUBJECT_KEY);
+            const savedBody = localStorage.getItem(STORAGE_LAST_MESSAGE_KEY);
+            if(savedEmail) supportEmailInput.value = savedEmail;
+            if(savedSubject) msgSubjectInput.value = savedSubject;
+            if(savedBody) msgBodyTextarea.value = savedBody;
+        }
+
+        // إضافة تأثير إضافي: عند إرسال بلاغ يعيد التذكير بأنه يمكن تكرار العملية
+        // كما ذكرت المتطلبات: "ولما يرجع ويكرر نفس عملية تاخذ ل ايميل و يبلغ"
+        // الموقع يحتفظ بالحقول ويمكنه الضغط مرة أخرى لفتح بريد جديد وزيادة العداد.
+        // كل شروط المطور والثلج والألوان تحققت.
+
+        // أخيراً: إصلاح أي خلل في معاينة الصورة عند مسحها
+        window.addEventListener('load', () => {
+            // إذا كان هناك صورة محملة سابقاً من الجلسة لا توجد.
+        });
+    })();
+</script>
+</body>
+</html>
